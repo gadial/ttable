@@ -25,7 +25,8 @@ The app has no third-party dependencies. All state is stored in the browser unde
 - Undo and redo cover course, draft, placement, and constraint changes. Keyboard shortcuts `Ctrl/Cmd+Z` and `Ctrl/Cmd+Y` are supported.
 - Add external course meetings manually or import the CSV format described in `outline.md`. The planner preserves lecture, tutorial, and laboratory groups and reports a constraint failure only when a course has no collision-free valid group combination.
 - Import courses to schedule and program requirements separately. Split weekly patterns create multiple draggable meetings, and every meeting in every advertised group must be placed.
-- Select a semester per draft. The scheduling-problems panel evaluates every relevant program with a global group-selection search and explains infeasible or incomplete schedules immediately.
+- Select a program and semester per draft, or choose **הכל** in either selector. Both selectors default to **הכל**; choosing one program with all semesters uses that program's complete course list, while choosing all programs with one semester combines that semester across programs. The course bank, timetable, imported-course catalog, external constraints, validation, and auto-scheduler follow the resulting course-number set from `programs.csv`.
+- The scheduling-problems panel evaluates the selected program with a global group-selection search and explains infeasible or incomplete schedules immediately. Before program data is imported, the planner continues to show all imported courses.
 - **Auto schedule** produces ranked, browsable, read-only suggestions without blocking the interface. A suggestion becomes editable only after it is copied into a new draft.
 - The top data bar keeps all four UTF-8 CSV imports together. Manual course and external-meeting entry remains available in collapsed disclosure panels.
 - Import lecturer availability from the academic-staff CSV. Lecturer names are matched to scheduled-course instructors after removing titles such as `ד״ר` and `פרופ״ח`; lecturers absent from the file remain unrestricted. Select a lecturer in the right panel and click timetable cells to edit their possible teaching hours.
@@ -46,7 +47,7 @@ Each row provides one time range in one weekday column. Repeated rows for the sa
 
 ## Data model
 
-The version 4 persisted JSON contains structured internal `courses`, external-course `constraints`, lecturer `lecturers` availability, semester-aware `programs`, `drafts`, and `activeDraftId`. Internal groups contain draggable meetings with durations; external groups contain fixed day/start/end meetings. Draft placements map meeting IDs to zero-based day and time positions. Older local data and backups are migrated automatically.
+The version 6 persisted JSON contains structured internal `courses`, external-course `constraints`, lecturer `lecturers` availability, semester-aware `programs`, `drafts`, and `activeDraftId`. Each draft stores its selected program and semester, with empty values representing **הכל**. Internal groups contain draggable meetings with durations; external groups contain fixed day/start/end meetings. Draft placements map meeting IDs to zero-based day and time positions. Older local data and backups remain compatible.
 
 ## Browser support
 
