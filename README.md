@@ -11,7 +11,7 @@ Open `docs/index.html` directly in a modern browser, or serve the repository wit
 - `docs/index.html` contains the semantic application shell and forms.
 - `docs/style.css` provides the responsive three-panel desktop layout and stacked mobile layout.
 - `docs/app-v3.js` contains the current state model, rendering, program validation, suggestion browser, imports/exports, and persistence.
-- `docs/solver-worker.js` runs auto-scheduling in a background Web Worker.
+- `docs/solver-worker.js` retains the worker solver implementation; the UI uses a chunked in-page scheduler so auto-scheduling also works when browsers block local Web Workers.
 - `.openai/hosting.json` identifies `docs` as the static publishing directory.
 
 The app has no third-party dependencies. All state is stored in the browser under the `coursecanvas.v1` local-storage key after every state-changing action.
@@ -27,7 +27,10 @@ The app has no third-party dependencies. All state is stored in the browser unde
 - Import courses to schedule and program requirements separately. Split weekly patterns create multiple draggable meetings, and every meeting in every advertised group must be placed.
 - Select a semester per draft. The scheduling-problems panel evaluates every relevant program with a global group-selection search and explains infeasible or incomplete schedules immediately.
 - **Auto schedule** produces ranked, browsable, read-only suggestions without blocking the interface. A suggestion becomes editable only after it is copied into a new draft.
-- The top data bar keeps all three UTF-8 CSV imports together. Manual course and external-meeting entry remains available in collapsed disclosure panels.
+- The top data bar keeps all four UTF-8 CSV imports together. Manual course and external-meeting entry remains available in collapsed disclosure panels.
+- Import lecturer availability from the academic-staff CSV. Lecturer names are matched to scheduled-course instructors after removing titles such as `ד״ר` and `פרופ״ח`; lecturers absent from the file remain unrestricted. Select a lecturer in the right panel and click timetable cells to edit their possible teaching hours.
+- Lecturer availability is a hard constraint in manual validation and auto-scheduling. A meeting is valid only when every matched lecturer is available for its full duration.
+- Auto-scheduling samples only lecturer-allowed placements, reports live elapsed time and the best remaining hard-constraint count, and stops after seven seconds with a concrete explanation instead of searching indefinitely. Courses with no possible lecturer slot are reported immediately.
 - Internally scheduled courses can be removed individually; **Reset all data** clears courses, constraints, programs, drafts, suggestions, history, and persisted browser state after confirmation.
 - Export all application data as JSON and restore it with **Import JSON**. JSON backup includes every draft, course, placement, and external constraint.
 
@@ -43,7 +46,7 @@ Each row provides one time range in one weekday column. Repeated rows for the sa
 
 ## Data model
 
-The version 3 persisted JSON contains structured internal `courses`, external-course `constraints`, semester-aware `programs`, `drafts`, and `activeDraftId`. Internal groups contain draggable meetings with durations; external groups contain fixed day/start/end meetings. Draft placements map meeting IDs to zero-based day and time positions. Older local data and backups are migrated automatically.
+The version 4 persisted JSON contains structured internal `courses`, external-course `constraints`, lecturer `lecturers` availability, semester-aware `programs`, `drafts`, and `activeDraftId`. Internal groups contain draggable meetings with durations; external groups contain fixed day/start/end meetings. Draft placements map meeting IDs to zero-based day and time positions. Older local data and backups are migrated automatically.
 
 ## Browser support
 

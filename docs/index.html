@@ -40,10 +40,12 @@
       <button id="scheduleCsvBtn" class="quiet-btn" type="button">Courses to schedule</button>
       <button id="csvBtn" class="quiet-btn" type="button">External courses</button>
       <button id="programCsvBtn" class="quiet-btn" type="button">Programs</button>
+      <button id="lecturerCsvBtn" class="quiet-btn" type="button">Lecturer availability</button>
       <button id="resetAllBtn" class="danger-btn" type="button">Reset all data</button>
       <input id="scheduleCsvInput" type="file" accept="text/csv,.csv" hidden>
       <input id="csvInput" type="file" accept="text/csv,.csv" hidden>
       <input id="programCsvInput" type="file" accept="text/csv,.csv" hidden>
+      <input id="lecturerCsvInput" type="file" accept="text/csv,.csv" hidden>
     </section>
 
     <section class="draft-strip" aria-label="Timetable drafts">
@@ -74,6 +76,11 @@
       <aside class="constraints panel">
         <div class="panel-title"><div><p class="eyebrow">Protected time</p><h2>External courses</h2></div><span id="constraintCount" class="count-badge">0</span></div>
         <p class="side-copy">A draft is valid when every external course still has a complete lecture/tutorial option, or a laboratory option.</p>
+        <section class="lecturer-panel">
+          <div class="panel-title"><div><p class="eyebrow">Teaching availability</p><h3>Lecturers</h3></div><span id="lecturerCount" class="count-badge">0</span></div>
+          <p id="lecturerHelp" class="side-copy">Import lecturer availability, then select a lecturer to edit their possible hours on the timetable.</p>
+          <div id="lecturerList" class="lecturer-list"></div>
+        </section>
         <details class="manual-entry"><summary>Add an external meeting manually</summary><form id="constraintForm" class="compact-form">
           <input id="constraintName" required placeholder="Course name" aria-label="External course name">
           <input id="constraintNumber" placeholder="Course no." aria-label="External course number">
