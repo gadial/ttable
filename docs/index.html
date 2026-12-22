@@ -40,12 +40,15 @@
       <button id="scheduleCsvBtn" class="quiet-btn" type="button">Courses to schedule</button>
       <button id="csvBtn" class="quiet-btn" type="button">External courses</button>
       <button id="programCsvBtn" class="quiet-btn" type="button">Programs</button>
+      <button id="staffBtn" class="quiet-btn" type="button">Instructor availability</button>
+      <input id="staffInput" type="file" accept="text/csv,.csv" hidden>
       <button id="resetAllBtn" class="danger-btn" type="button">Reset all data</button>
       <input id="scheduleCsvInput" type="file" accept="text/csv,.csv" hidden>
       <input id="csvInput" type="file" accept="text/csv,.csv" hidden>
       <input id="programCsvInput" type="file" accept="text/csv,.csv" hidden>
     </section>
 
+    <section id="importStatus" role="status" hidden></section>
     <section class="draft-strip" aria-label="Timetable drafts">
       <div id="draftTabs" class="draft-tabs" role="tablist"></div>
       <button id="addDraftBtn" class="new-draft">＋ New draft</button>
@@ -90,6 +93,7 @@
 
   <div id="overlapPopover" class="popover" hidden><div class="popover-head"><strong>Courses in this slot</strong><button id="closePopover" aria-label="Close">×</button></div><div id="popoverList"></div></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="rules.js"></script>
   <script src="app-v3.js"></script>
 </body>
 </html>
