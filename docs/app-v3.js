@@ -60,7 +60,16 @@ function optionsFor(course,d,isInternal){
 function requirements(p,s){return(p.semesters[s]||[]).map(normNumber)}function solveProgram(program,d){const sets=[];for(const n of requirements(program,d.semester)){const own=state.courses.find(c=>normNumber(c.number)===n),ext=state.constraints.find(c=>normNumber(c.number)===n),course=own||ext;if(!course)continue;sets.push({course,options:optionsFor(course,d,!!own)})}sets.sort((a,b)=>a.options.length-b.options.length);const chosen=[];let visits=0;function visit(i){if(++visits>1000)return false;if(i===sets.length)return true;for(const option of sets[i].options){if(option.some(m=>chosen.some(n=>intervalOverlap(m,n))))continue;chosen.push(...option);if(visit(i+1))return true;chosen.splice(chosen.length-option.length,option.length)}return false}return{ok:visit(0),sets}}
 function programProblems(d=current()){const chosen=selectedProgram(d),programs=chosen?[chosen]:state.programs,active=[],problems=[];programs.forEach(p=>{const semesters=d.semester?[d.semester]:Object.keys(p.semesters);semesters.forEach(semester=>{if(!(p.semesters[semester]||[]).length)return;const context={...d,semester},label=d.semester?p.name:p.name+' · semester '+semester,r=solveProgram(p,context),empty=r.sets.filter(x=>!x.options.length);active.push({program:p,semester});if(empty.length)problems.push({program:label,message:'No complete selectable group is scheduled for: '+empty.map(x=>x.course.name).join(', ')+'. Place every meeting of at least one valid group.'});else if(!r.ok)problems.push({program:label,message:'No collision-free combination exists across all required courses. Move highlighted meetings so one compatible group selection remains.'})})});return{active,problems}}
 function softOverlaps(d=current()){const a=programMeetings(d).filter(x=>d.placements[x.meeting.id]);let n=0;for(let i=0;i<a.length;i++)for(let j=i+1;j<a.length;j++){if(a[i].course.id!==a[j].course.id)continue;const p=d.placements[a[i].meeting.id],q=d.placements[a[j].meeting.id];if(intervalOverlap({day:p.day,start:p.time,end:p.time+a[i].meeting.duration},{day:q.day,start:q.time,end:q.time+a[j].meeting.duration}))n++}return n}
-function renderProblems(d=viewDraft()){const result=programProblems(d),problems=result.problems,active=result.active,unscheduled=allMeetings().filter(x=>!d.placements[x.meeting.id]),violations=allMeetings().filter(x=>d.placements[x.meeting.id]&&!meetingAvailability(x,d.placements[x.meeting.id])),soft=softOverlaps(d),list=$('problemList'),hard=problems.length+(unscheduled.length?1:0)+violations.length;$('problemCount').textContent=hard;list.innerHTML=unscheduled.length?'<div class="problem-item"><strong>Incomplete timetable</strong><span>'+unscheduled.length+' required meeting'+(unscheduled.length>1?'s are':' is')+' still in the course bank. Every advertised group must be scheduled.</span></div>':'';if(violations.length)list.innerHTML+='<div class="problem-item"><strong>Lecturer unavailable</strong><span>'+violations.map(meetingLabel).map(esc).join(', ')+' must move to allowed hours.</span></div>';list.innerHTML+=problems.map(x=>'<div class="problem-item"><strong>'+esc(x.program)+'</strong><span>'+esc(x.message)+'</span></div>').join('');if(!hard)list.innerHTML='<div class="problem-ok">'+(active.length?'Every program has a collision-free course combination.':'No program requirements for this semester.')+'</div>';if(soft)list.insertAdjacentHTML('beforeend','<div class="problem-item"><strong>Quality warning</strong><span>'+soft+' overlap'+(soft>1?'s':'')+' between alternative groups. Allowed, but preferably avoid them.</span></div>');const h=$('healthIcon').parentElement;if(hard){h.classList.add('warning');$('healthIcon').textContent='!';$('healthTitle').textContent=hard+' scheduling problem'+(hard>1?'s':'');$('healthCopy').textContent='See explanations in the side panel.'}else{h.classList.remove('warning');$('healthIcon').textContent='✓';$('healthTitle').textContent='All programs are feasible';$('healthCopy').textContent=soft?'Valid, with optional quality improvements.':'Every program has a valid combination.'}}
+function lecturerProblem(item,d) {
+  const p=d.placements[item.meeting.id];
+  const missed=unavailableHours(item,p);
+  const label=meetingLabel(item)+' · '+instructorLabel(item.course);
+  const reason=placementOptions(item).min>0
+    ? ' No fully available '+item.meeting.duration+' h block this week. Check lecturer hours and CSV import mode.'
+    : '';
+  return label+' · '+DAYS[p.day]+' '+missed.join(', ')+'.'+reason;
+}
+function renderProblems(d=viewDraft()){const result=programProblems(d),problems=result.problems,active=result.active,unscheduled=allMeetings().filter(x=>!d.placements[x.meeting.id]),violations=allMeetings().filter(x=>d.placements[x.meeting.id]&&!meetingAvailability(x,d.placements[x.meeting.id])),soft=softOverlaps(d),list=$('problemList'),hard=problems.length+(unscheduled.length?1:0)+violations.length;$('problemCount').textContent=hard;list.innerHTML=unscheduled.length?'<div class="problem-item"><strong>Incomplete timetable</strong><span>'+unscheduled.length+' required meeting'+(unscheduled.length>1?'s are':' is')+' still in the course bank. Every advertised group must be scheduled.</span></div>':'';if(violations.length)list.innerHTML+='<div class="problem-item"><strong>Lecturer unavailable</strong><span>'+violations.map(x=>esc(lecturerProblem(x,d))).join('<br>')+'</span></div>';list.innerHTML+=problems.map(x=>'<div class="problem-item"><strong>'+esc(x.program)+'</strong><span>'+esc(x.message)+'</span></div>').join('');if(!hard)list.innerHTML='<div class="problem-ok">'+(active.length?'Every program has a collision-free course combination.':'No program requirements for this semester.')+'</div>';if(soft)list.insertAdjacentHTML('beforeend','<div class="problem-item"><strong>Quality warning</strong><span>'+soft+' overlap'+(soft>1?'s':'')+' between alternative groups. Allowed, but preferably avoid them.</span></div>');const h=$('healthIcon').parentElement;if(hard){h.classList.add('warning');$('healthIcon').textContent='!';$('healthTitle').textContent=hard+' scheduling problem'+(hard>1?'s':'');$('healthCopy').textContent='See explanations in the side panel.'}else{h.classList.remove('warning');$('healthIcon').textContent='✓';$('healthTitle').textContent='All programs are feasible';$('healthCopy').textContent=soft?'Valid, with optional quality improvements.':'Every program has a valid combination.'}}
 function renderLecturers(){const list=$('lecturerList'),selected=state.lecturers.find(l=>l.id===selectedLecturerId);$('lecturerCount').textContent=state.lecturers.length;$('lecturerHelp').textContent=selected?'Editing '+selected.name+': click timetable cells to allow or disallow teaching.':'Select a lecturer to view and edit possible hours.';list.innerHTML=state.lecturers.map(l=>'<button class="lecturer-item'+(l.id===selectedLecturerId?' active':'')+'" data-id="'+l.id+'"><strong>'+esc(l.name)+'</strong><span>'+l.slots.length+' of '+(DAYS.length*TIMES.length)+' hours possible</span></button>').join('')||'<div class="empty">No lecturer constraints imported</div>';list.querySelectorAll('button').forEach(b=>b.onclick=()=>{selectedLecturerId=selectedLecturerId===b.dataset.id?null:b.dataset.id;render()})}
 function renderConstraints(){const list=$('constraintList'),constraints=visibleCourses(state.constraints);$('constraintCount').textContent=constraints.length;list.innerHTML=constraints.map(x=>'<div class="constraint-item"><div><strong>'+esc(x.name)+'</strong><br><span>'+esc(x.number)+' · '+x.groups.length+' groups · '+x.groups.reduce((n,g)=>n+g.meetings.length,0)+' meetings</span></div><button data-id="'+x.id+'">×</button></div>').join('')||'<div class="empty">No external courses in this program semester</div>';list.querySelectorAll('button').forEach(b=>b.onclick=()=>commit(()=>state.constraints=state.constraints.filter(x=>x.id!==b.dataset.id)))}function render(){renderImportStatus();renderTabs();renderSemester();renderCatalog();renderBank();renderLecturers();renderCalendar();renderConstraints();$('undoBtn').disabled=!undo.length||!!viewingSuggestion();$('redoBtn').disabled=!redo.length||!!viewingSuggestion()}
 function parseCSV(text){const rows=[];let row=[],cell='',quoted=false;for(let i=0;i<text.length;i++){const ch=text[i];if(ch==='"'&&text[i+1]==='"'&&quoted){cell+='"';i++}else if(ch==='"')quoted=!quoted;else if(ch===','&&!quoted){row.push(cell.trim());cell=''}else if((ch==='\n'||ch==='\r')&&!quoted){if(ch==='\r'&&text[i+1]==='\n')i++;row.push(cell.trim());if(row.some(Boolean))rows.push(row);row=[];cell=''}else cell+=ch}row.push(cell.trim());if(row.some(Boolean))rows.push(row);return rows}function normalizeType(v){v=String(v||'').trim().toLowerCase();if(v==='הרצאה'||/lecture/.test(v))return'lecture';if(v==='תרגול'||/tutorial|exercise/.test(v))return'tutorial';if(v==='מעבדה'||/laboratory|lab/.test(v))return'laboratory';return''}function sectionCode(v){return(String(v||'').match(/[\p{L}]+\d+/u)||[String(v||'').trim()])[0]}function timePoint(v){const m=String(v).trim().match(/^(\d{1,2}):(\d{2})$/);return m?(+m[1]*60+(+m[2])-510)/60:NaN}function timeRange(v){const p=String(v).replace(/[–—]/g,'-').split('-'),start=timePoint(p[0]),end=timePoint(p[1]);return p.length===2&&Number.isFinite(start)&&Number.isFinite(end)&&start>=0&&end>start?{start,end}:null}
@@ -72,12 +81,113 @@ function importExternal(text){let rows=parseCSV(text);if(/course|קורס/i.test
 function pattern(notes,label,total){const m=String(notes||'').match(new RegExp(label+'\\s*:\\s*([0-9+ ]+)','i'));if(m)return m[1].split('+').map(Number).filter(n=>n>0);const n=+total;return n?[n]:[]}function makeGroups(type,count,durations){const a=[];for(let i=1;i<=count;i++)a.push({id:uid('g'),code:(type==='lecture'?'L':'T')+i,type,meetings:durations.map(duration=>({id:uid('m'),duration}))});return a}
 function importScheduled(text){const rows=parseCSV(text),h=rows.findIndex(r=>r.some(x=>/מספר הקורס|course number/i.test(x)));if(h<0)throw Error('Could not find the course header');const courses=[];rows.slice(h+1).forEach(r=>{if(!r[0]||!/^\d+$/.test(String(r[1]).trim()))return;courses.push({id:uid('c'),name:r[0],number:normNumber(r[1]),instructors:r[2],groups:[...makeGroups('lecture',+r[5]||0,pattern(r[7],'הרצאה',r[3])),...makeGroups('tutorial',+r[6]||0,pattern(r[7],'תרגול',r[4]))]})});if(!courses.length)throw Error('No courses found');commit(()=>{state.courses=courses;state.drafts.forEach(d=>d.placements={});state.version=6});toast('Imported '+courses.length+' courses')}
 function importPrograms(text){const rows=parseCSV(text);if(rows.length<2)throw Error('No program data');const defs=[];for(let col=1;col<rows[0].length;col+=2)if(rows[0][col])defs.push({name:rows[0][col],col,semesters:{},aliases:{}});let semester='';rows.slice(1).forEach(r=>{const sm=String(r[0]||'').match(/סמסטר\s*(\d+)/);if(sm){semester=sm[1];defs.forEach(p=>{p.semesters[semester]=[];const alias=String(r[p.col]||'').match(/^כמו\s+(.+)/);if(alias)p.aliases[semester]=alias[1].trim()});return}if(semester)defs.forEach(p=>{const n=normNumber(r[p.col]);if(/^\d+$/.test(n))p.semesters[semester].push(n)})});defs.forEach(p=>Object.entries(p.aliases).forEach(([s,name])=>{const t=defs.find(x=>x.name===name||x.name.startsWith(name));if(t)p.semesters[s]=[...(t.semesters[s]||[])]}));commit(()=>{state.programs=defs.map(p=>({id:uid('p'),name:p.name,semesters:p.semesters}));state.drafts.forEach(d=>{d.programId='';d.semester=''});state.version=6});toast('Imported '+defs.length+' programs')}
-function showSuggestion(index){if(!suggestions.length)return;suggestionIndex=(index+suggestions.length)%suggestions.length;const s=suggestions[suggestionIndex];$('suggestionBar').hidden=false;$('suggestionTitle').textContent='Suggestion '+(suggestionIndex+1)+' of '+suggestions.length;$('suggestionMeta').textContent='Quality score '+Number(s.score).toFixed(2)+' · read-only preview';$('previousSuggestion').disabled=suggestions.length<2;$('nextSuggestion').disabled=suggestions.length<2;render()}
-function startSolver(){if(!state.courses.length)return toast('Import courses to schedule first');if(solver)solver.terminate();if(solverWatchdog)clearTimeout(solverWatchdog);suggestions=[];suggestionIndex=-1;$('suggestionBar').hidden=false;$('suggestionTitle').textContent='Generating suggestions…';$('suggestionMeta').textContent='Checking lecturer hours…';$('autoScheduleBtn').disabled=true;const run={cancelled:false,terminate(){this.cancelled=true}};solver=run;const items=allMeetings(),choices={};for(const item of items){const a=[];for(let day=0;day<DAYS.length;day++)for(let time=0;time<=TIMES.length-item.meeting.duration;time++){const p={day,time};if(meetingAvailability(item,p))a.push(p)}choices[item.meeting.id]=a}const impossible=items.filter(x=>!choices[x.meeting.id].length);if(impossible.length){solver=null;$('autoScheduleBtn').disabled=false;$('suggestionTitle').textContent='No valid suggestion found';$('suggestionMeta').textContent='No allowed time exists for '+impossible.map(meetingLabel).join(', ')+'.';return}const started=Date.now(),deadline=started+7000,found=new Map();let attempts=0,bestHard=Infinity;function finish(){if(run.cancelled)return;solver=null;$('autoScheduleBtn').disabled=false;suggestions=[...found.values()].sort((a,b)=>a.score-b.score).slice(0,12);if(suggestions.length)showSuggestion(0);else{$('suggestionTitle').textContent='No valid suggestion found';$('suggestionMeta').textContent='Search completed after '+((Date.now()-started)/1000).toFixed(1)+'s. Best attempt had '+(Number.isFinite(bestHard)?bestHard:'unknown')+' hard constraint'+(bestHard===1?'':'s')+'.'}}function batch(){if(run.cancelled)return;for(let n=0;n<8&&Date.now()<deadline;n++){attempts++;const placements={};items.forEach(x=>{const a=choices[x.meeting.id],p=a[Math.floor(Math.random()*a.length)];placements[x.meeting.id]={day:p.day,time:p.time}});const draft={...current(),placements},hard=programProblems(draft).problems.length;bestHard=Math.min(bestHard,hard);if(!hard){const key=items.map(x=>placements[x.meeting.id].day+'-'+placements[x.meeting.id].time).join('|');if(!found.has(key))found.set(key,{placements,score:softOverlaps(draft),failedPrograms:[]})}}$('suggestionMeta').textContent='Searching… '+((Date.now()-started)/1000).toFixed(1)+'s · '+attempts+' attempts · '+found.size+' valid suggestion'+(found.size===1?'':'s')+' found · best has '+bestHard+' hard constraint'+(bestHard===1?'':'s');if(Date.now()>=deadline||found.size>=12)finish();else setTimeout(batch,0)}setTimeout(batch,0)}
+function showSuggestion(index) {
+  if (!suggestions.length) return;
+  suggestionIndex=(index+suggestions.length)%suggestions.length;
+  const s=suggestions[suggestionIndex];
+  $('suggestionBar').hidden=false;
+  $('suggestionTitle').textContent=(s.hard?'Near match · ':'Suggestion ')+(suggestionIndex+1)+' of '+suggestions.length;
+  $('suggestionMeta').textContent=s.hard
+    ? 'No valid schedule found · '+s.hard+' violation'+(s.hard===1?'':'s')+' ('+s.programs+' program/semester, '+s.lecturer+' lecturer conflicts, '+s.hours+' unavailable hours) · see scheduling problems'
+    : 'Quality score '+s.score.toFixed(2)+' · read-only preview';
+  $('previousSuggestion').disabled=$('nextSuggestion').disabled=suggestions.length<2;
+  render();
+}
+
+function unavailableHours(item,p) {
+  const hours=[];
+  const unit={...item,meeting:{duration:1}};
+  for(let time=p.time;time<p.time+item.meeting.duration;time++){
+    if(!meetingAvailability(unit,{day:p.day,time})) hours.push(TIMES[time]);
+  }
+  return hours;
+}
+
+function placementOptions(item) {
+  const positions=[];
+  for(let day=0;day<DAYS.length;day++){
+    for(let time=0;time+item.meeting.duration<=TIMES.length;time++){
+      const p={day,time};
+      positions.push({p,hours:unavailableHours(item,p).length});
+    }
+  }
+  const min=Math.min(...positions.map(x=>x.hours));
+  return {item,positions,min,preferred:positions.filter(x=>x.hours===min)};
+}
+
+function compareSuggestions(a,b) {
+  return a.hard-b.hard || a.hours-b.hours || a.score-b.score;
+}
+
+function startSolver() {
+  const items=allMeetings();
+  if(!items.length) return toast('No meetings to schedule for this selection');
+  invalidateSuggestions();
+  $('suggestionBar').hidden=false;
+  $('suggestionTitle').textContent='Generating suggestions…';
+  $('suggestionMeta').textContent='Checking lecturer hours…';
+  $('autoScheduleBtn').disabled=true;
+  $('previousSuggestion').disabled=$('nextSuggestion').disabled=true;
+  const choices=items.map(placementOptions);
+  const oversized=choices.find(c=>!c.positions.length);
+  if(oversized){
+    $('autoScheduleBtn').disabled=false;
+    $('suggestionTitle').textContent='Meeting exceeds the teaching day';
+    $('suggestionMeta').textContent=meetingLabel(oversized.item);
+    return;
+  }
+  const run={cancelled:false,terminate(){this.cancelled=true}};
+  solver=run;
+  const started=Date.now(), deadline=started+7000;
+  const lowerBound=choices.filter(c=>c.min>0).length;
+  const best=[], pick=a=>a[Math.floor(Math.random()*a.length)];
+  let attempts=0;
+  function attempt(){
+    // Restart regularly, otherwise change one meeting in a promising timetable.
+    const parent=best.length && attempts%5 ? pick(best) : null;
+    const changed=parent && pick(choices);
+    const selected=choices.map((c,i)=>{
+      if(parent && c!==changed) return parent.selected[i];
+      // Occasionally trade an availability violation for several program conflicts.
+      return pick(parent && attempts%7===0 ? c.positions : c.preferred);
+    });
+    attempts++;
+    const key=selected.map(x=>x.p.day*TIMES.length+x.p.time).join(',');
+    if(best.some(s=>s.key===key)) return;
+    const placements={};
+    let lecturer=0,hours=0;
+    selected.forEach(({p,hours:missed},i)=>{
+      placements[items[i].meeting.id]=p;
+      if(missed) lecturer++;
+      hours+=missed;
+    });
+    const draft={...current(),placements};
+    const programs=programProblems(draft).problems.length;
+    const hard=programs+lecturer;
+    if(best.length===12 && hard>best[11].hard) return;
+    best.push({key,selected,placements,hard,programs,lecturer,hours,score:softOverlaps(draft)});
+    best.sort(compareSuggestions);
+    if(best.length>12) best.pop();
+  }
+  function batch(){
+    if(run.cancelled) return;
+    for(let n=0;n<8 && (attempts===0 || Date.now()<deadline);n++) attempt();
+    $('suggestionMeta').textContent='Searching… '+((Date.now()-started)/1000).toFixed(1)+'s · '+attempts+' attempts · best has '+best[0].hard+' violations';
+    if(Date.now()<deadline && !(best.length===12 && best[11].hard===lowerBound)){
+      setTimeout(batch,0);
+      return;
+    }
+    solver=null;
+    $('autoScheduleBtn').disabled=false;
+    suggestions=best[0].hard ? best : best.filter(s=>!s.hard);
+    showSuggestion(0);
+  }
+  setTimeout(batch,0);
+}
 $('courseForm').onsubmit=e=>{e.preventDefault();const name=$('courseName').value.trim();if(!name)return;commit(()=>state.courses.push({id:uid('c'),name,number:normNumber($('courseNumber').value),groups:makeGroups('lecture',1,[+$('courseDuration').value])}));e.target.reset();toast('Course added')};$('constraintForm').onsubmit=e=>{e.preventDefault();const start=+$('constraintStart').value,end=+$('constraintEnd').value;if(end<=start)return toast('End time must be after start');commit(()=>addExternal(state.constraints,{name:$('constraintName').value.trim(),number:$('constraintNumber').value,section:$('constraintSection').value,type:$('constraintType').value,day:+$('constraintDay').value,start,end}));e.target.reset();toast('External meeting added')};
 $('constraintDay').innerHTML=DAYS.map((x,i)=>'<option value="'+i+'">'+x+'</option>').join('');const points=TIMES.map((x,i)=>({value:i,label:x.split('-')[0]}));points.push({value:TIMES.length,label:TIMES[TIMES.length-1].split('-')[1]});$('constraintStart').innerHTML=points.slice(0,-1).map(x=>'<option value="'+x.value+'">'+x.label+'</option>').join('');$('constraintEnd').innerHTML=points.slice(1).map(x=>'<option value="'+x.value+'">'+x.label+'</option>').join('');function wireImport(b,i,fn){$(b).onclick=()=>$(i).click();$(i).onchange=async e=>{try{fn(await e.target.files[0].text())}catch(err){toast(err.message)}e.target.value=''}}wireImport('csvBtn','csvInput',importExternal);wireImport('scheduleCsvBtn','scheduleCsvInput',importScheduled);wireImport('programCsvBtn','programCsvInput',importPrograms);wireImport('lecturerCsvBtn','lecturerCsvInput',importLecturers);
 $('courseBank').ondragover=e=>{e.preventDefault();e.currentTarget.classList.add('drag-over')};$('courseBank').ondragleave=e=>e.currentTarget.classList.remove('drag-over');$('courseBank').ondrop=e=>{e.preventDefault();e.currentTarget.classList.remove('drag-over');if(viewingSuggestion()){toast('Suggestions are read-only; create a draft to edit');return}if(dragId)commit(()=>delete current().placements[dragId])};$('undoBtn').onclick=()=>{if(undo.length){invalidateSuggestions();redo.push(clone(state));state=undo.pop();save();render()}};$('redoBtn').onclick=()=>{if(redo.length){invalidateSuggestions();undo.push(clone(state));state=redo.pop();save();render()}};$('addDraftBtn').onclick=()=>{const name=prompt('Name this draft','Draft '+(state.drafts.length+1));if(name)commit(()=>{const d={id:uid('draft-'),name:name.trim(),programId:current().programId||'',semester:current().semester||'1',placements:{}};state.drafts.push(d);state.activeDraftId=d.id})};
-$('autoScheduleBtn').onclick=startSolver;$('previousSuggestion').onclick=()=>showSuggestion(suggestionIndex-1);$('nextSuggestion').onclick=()=>showSuggestion(suggestionIndex+1);$('closeSuggestions').onclick=()=>{if(solver){solver.terminate();solver=null;$('autoScheduleBtn').disabled=false}if(solverWatchdog){clearTimeout(solverWatchdog);solverWatchdog=null}closeSuggestionView();render()};$('draftFromSuggestion').onclick=()=>{const s=viewingSuggestion();if(!s)return;const number=state.drafts.length+1,programId=current().programId||'',semester=current().semester,placements=clone(s.placements);closeSuggestionView();commit(()=>{const d={id:uid('draft-'),name:'Auto suggestion '+number,programId,semester,placements};state.drafts.push(d);state.activeDraftId=d.id});toast('Editable draft created')};
+$('autoScheduleBtn').onclick=startSolver;$('previousSuggestion').onclick=()=>showSuggestion(suggestionIndex-1);$('nextSuggestion').onclick=()=>showSuggestion(suggestionIndex+1);$('closeSuggestions').onclick=()=>{if(solver){solver.terminate();solver=null;$('autoScheduleBtn').disabled=false}if(solverWatchdog){clearTimeout(solverWatchdog);solverWatchdog=null}closeSuggestionView();render()};$('draftFromSuggestion').onclick=()=>{const s=viewingSuggestion();if(!s)return;const number=state.drafts.length+1,programId=current().programId||'',semester=current().semester,placements=clone(s.placements);closeSuggestionView();commit(()=>{const d={id:uid('draft-'),name:(s.hard?'Near match ':'Auto suggestion ')+number,programId,semester,placements};state.drafts.push(d);state.activeDraftId=d.id});toast('Editable draft created')};
 $('resetAllBtn').onclick=()=>{if(!confirm('Reset all data? This removes every course, external constraint, program, draft, and suggestion stored in this browser.'))return;if(solver){solver.terminate();solver=null}if(solverWatchdog){clearTimeout(solverWatchdog);solverWatchdog=null}state=clone(seed);undo=[];redo=[];suggestions=[];suggestionIndex=-1;dragId=null;$('suggestionBar').hidden=true;$('autoScheduleBtn').disabled=false;save();render();toast('All data reset')};
 $('exportJsonBtn').onclick=()=>{const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='coursecanvas-backup.json';a.click();URL.revokeObjectURL(a.href);toast('Backup exported')};$('importJsonBtn').onclick=()=>$('jsonInput').click();$('jsonInput').onchange=async e=>{try{const data=JSON.parse(await e.target.files[0].text());if(!valid(data))throw Error();commit(()=>state=migrate(data));toast('Backup restored')}catch(err){toast('That backup could not be imported')}e.target.value=''};$('closePopover').onclick=()=>$('overlapPopover').hidden=true;document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undoBtn').click()}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();$('redoBtn').click()}if(e.key==='Escape')$('overlapPopover').hidden=true});save();render();
 })();

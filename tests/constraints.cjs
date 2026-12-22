@@ -4,12 +4,18 @@ const assert = require('node:assert/strict');
 const source = name => fs.readFileSync('docs/'+name+'.js','utf8');
 const rules = source('rules');
 const status = {};
-const app = new Function('document', 'localStorage', rules + '\n' +
+const pending=[];
+const app = new Function('document', 'localStorage','setTimeout', rules + '\n' +
   'return '+source('app-v3').split("$('courseForm').onsubmit")[0] + `
   save=toast=()=>{};
   render=renderImportStatus;
-  return {state,importExternal,importPrograms,importLecturers,importScheduled,optionsFor,meetingAvailability,migrate,allMeetings,selectedNumbers,startSolver,getSuggestions:()=>suggestions};
-})();`)({getElementById:()=>status},{getItem:()=>null});
+  return {state,importExternal,importPrograms,importLecturers,importScheduled,optionsFor,meetingAvailability,migrate,allMeetings,selectedNumbers,startSolver,placementOptions,lecturerProblem,programProblems,getSuggestions:()=>suggestions};
+})();`)({getElementById:()=>status},{getItem:()=>null},fn=>pending.push(fn));
+function runSearch(){
+  app.startSolver();
+  while(pending.length) pending.shift()();
+  return app.getSuggestions();
+}
 let result;
 const worker = new Function('self','importScripts','postMessage',rules+'\n'+source('solver-worker')+
   '\nreturn {options,solve,placementCandidates,itemAvailable}')({},()=>{},m=>result=m);
@@ -58,21 +64,39 @@ if(process.argv.includes('--spring')){
   assert.equal(app.optionsFor(mixed,{},false)[0].length,3);
   const x=app.allMeetings().find(x=>x.course.number==='1040291');
   assert.equal(app.meetingAvailability(x,{day:0,time:1}),false);
+  const ode=app.allMeetings().find(x=>x.course.number==='1040285' && x.group.type==='lecture');
+  assert.equal(app.placementOptions(ode).preferred.length,29);
   status.value='available';
   app.importLecturers(csv('אילוצים אביב'));
   assert.equal(app.meetingAvailability(x,{day:0,time:1}),true);
+  assert.equal(app.placementOptions(ode).min,1);
+  const courses=state.courses, programs=state.programs;
+  state.courses=[ode.course];
+  state.programs=[];
+  const fallback=runSearch();
+  assert.ok(fallback.length>1);
+  assert.equal(fallback[0].hours,1);
+  assert.match(app.lecturerProblem(ode,fallback[0]),/No fully available 3 h block/);
+  assert.ok(fallback.every(s=>s.hard===1 && s.lecturer===1));
+  state.courses=courses;
+  state.programs=programs;
   const draft=state.drafts[0];
+  const full=runSearch();
+  assert.ok(full.length>1);
+  for(const [i,s] of full.entries()){
+    const conflicts=app.allMeetings().filter(x=>!app.meetingAvailability(x,s.placements[x.meeting.id]));
+    assert.ok(conflicts.includes(ode) || conflicts.some(x=>x.meeting.id===ode.meeting.id));
+    assert.equal(s.hard,conflicts.length+app.programProblems({...draft,placements:s.placements}).problems.length);
+    if(i) assert.ok(s.hard>=full[i-1].hard);
+  }
+  console.log('Full Spring near matches:',full.length,'best violations:',full[0].hard);
   draft.semester='1';
   draft.programId=state.programs[0].id;
   const items=app.allMeetings();
   assert.ok(items.length && items.length<54);
   assert.ok(items.every(i=>app.selectedNumbers().has(i.course.number)));
-  app.startSolver();
-  setTimeout(()=>{
-    const [suggestion]=app.getSuggestions();
-    assert.ok(suggestion);
-    for(const i of items) assert.ok(app.meetingAvailability(i,suggestion.placements[i.meeting.id]));
-    console.log('Filtered scheduler passed');
-  },7500);
+  const valid=runSearch();
+  assert.ok(valid.length && valid.every(s=>!s.hard));
+  for(const i of items) assert.ok(app.meetingAvailability(i,valid[0].placements[i.meeting.id]));
   console.log('Spring checks passed');
 }
