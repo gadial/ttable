@@ -30,24 +30,21 @@ function groupOptions(groups, internal, meetings, overlaps) {
   return choices.filter(c => c.slots.length).map(c => c.slots);
 }
 
-function staffKey(name) {
-  const key = name.trim().replace(/\s+/g, ' ').replace(/['’׳]/g, '');
-  // Known spelling variants across the spring course and staff exports.
+function normalizeLecturerName(v){const key=String(v||'').normalize('NFKC').replace(/[\u05F3\u05F4'".]/g,'').replace(/^(?:ד\s*ר|פרופ\s*ח|פרופסור|פרופ)\s+/,'').replace(/\s+/g,' ').trim().toLowerCase();
   if (key === 'חיים אבן זוהר') return 'חיים אבן זהר';
   if (key === 'גלעד גורן') return 'גלעד גור';
   return key;
 }
 
-function instructors(course) {
-  return (course.instructors || '').split(/[,;\/\n]+/).map(s => s.trim()).filter(Boolean);
+function instructorNames(course) {
+  return String(course.instructors || '').split(/[,;\/\n]|\band\b/i).map(n=>n.trim()).filter(Boolean);
 }
 
-function staffConflict(item, position, staff) {
-  if (!staff || item.group.type !== 'lecture') return '';
-  return instructors(item.course).find(name => {
-    const blocked = staff[staffKey(name)];
-    if (!Array.isArray(blocked)) return false;
-    const start = position.day * 10 + position.time;
-    return blocked.slice(start, start + item.meeting.duration).some(Boolean);
-  }) || '';
+function itemAvailable(item, p, data) {
+  if (data.lecturesOnly && item.group.type !== 'lecture') return true;
+  return instructorNames(item.course).every(name => {
+    const lecturer = (data.lecturers || []).find(l => l.normalizedName === normalizeLecturerName(name));
+    return !lecturer || lecturerAllows(lecturer,p.day,p.time,item.meeting.duration);
+  });
 }
+function lecturerAllows(lecturer,day,time,duration){for(let i=time;i<time+duration;i++)if(!lecturer.slots.includes(day+'-'+i))return false;return true}

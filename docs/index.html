@@ -40,12 +40,16 @@
       <button id="scheduleCsvBtn" class="quiet-btn" type="button">Courses to schedule</button>
       <button id="csvBtn" class="quiet-btn" type="button">External courses</button>
       <button id="programCsvBtn" class="quiet-btn" type="button">Programs</button>
-      <button id="staffBtn" class="quiet-btn" type="button">Instructor availability</button>
-      <input id="staffInput" type="file" accept="text/csv,.csv" hidden>
+      <select id="staffMode" aria-label="Interpret filled cells on next lecturer import">
+        <option value="available">Filled = available (all meetings)</option>
+        <option value="blocked">Filled = blocked (lectures only)</option>
+      </select>
+      <button id="lecturerCsvBtn" class="quiet-btn" type="button">Lecturer availability</button>
       <button id="resetAllBtn" class="danger-btn" type="button">Reset all data</button>
       <input id="scheduleCsvInput" type="file" accept="text/csv,.csv" hidden>
       <input id="csvInput" type="file" accept="text/csv,.csv" hidden>
       <input id="programCsvInput" type="file" accept="text/csv,.csv" hidden>
+      <input id="lecturerCsvInput" type="file" accept="text/csv,.csv" hidden>
     </section>
 
     <section id="importStatus" role="status" hidden></section>
@@ -65,18 +69,23 @@
           <button class="add-course-btn" type="submit">Add course</button>
         </form></details>
         <p class="drag-hint">Drag a course onto the timetable. Drag it back here to unschedule.</p>
-        <div id="courseCatalog" class="course-catalog" aria-label="Scheduled course list"></div>
         <div id="courseBank" class="course-list" aria-label="Unscheduled courses"></div>
+        <details class="course-management"><summary>Manage imported courses</summary><div id="courseCatalog" class="course-catalog" aria-label="All imported courses"></div></details>
       </aside>
 
       <section class="calendar-panel panel" aria-label="Weekly timetable">
-        <div class="calendar-head"><div><p class="eyebrow">Active schedule</p><h2 id="activeDraftTitle">Draft</h2></div><label class="semester-picker">Semester <select id="activeSemester"></select></label><div class="legend"><span><i class="dot external"></i>External</span><span><i class="dot overlap"></i>Overlap</span></div></div>
+        <div class="calendar-head"><div><p class="eyebrow">Active schedule</p><h2 id="activeDraftTitle">Draft</h2></div><div class="program-filters"><label class="semester-picker">Program <select id="activeProgram"></select></label><label class="semester-picker">Semester <select id="activeSemester"></select></label></div><div class="legend"><span><i class="dot external"></i>External</span><span><i class="dot overlap"></i>Overlap</span></div></div>
         <div class="calendar-scroll"><div id="calendar" class="calendar"></div></div>
       </section>
 
       <aside class="constraints panel">
         <div class="panel-title"><div><p class="eyebrow">Protected time</p><h2>External courses</h2></div><span id="constraintCount" class="count-badge">0</span></div>
         <p class="side-copy">A draft is valid when every external course still has a complete lecture/tutorial option, or a laboratory option.</p>
+        <section class="lecturer-panel">
+          <div class="panel-title"><div><p class="eyebrow">Teaching availability</p><h3>Lecturers</h3></div><span id="lecturerCount" class="count-badge">0</span></div>
+          <p id="lecturerHelp" class="side-copy">Import lecturer availability, then select a lecturer to edit their possible hours on the timetable.</p>
+          <div id="lecturerList" class="lecturer-list"></div>
+        </section>
         <details class="manual-entry"><summary>Add an external meeting manually</summary><form id="constraintForm" class="compact-form">
           <input id="constraintName" required placeholder="Course name" aria-label="External course name">
           <input id="constraintNumber" placeholder="Course no." aria-label="External course number">
